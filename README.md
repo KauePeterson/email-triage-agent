@@ -10,7 +10,7 @@ Lê `fixtures/emails.json` (10 e-mails fictícios) e processa um por um:
 
 1. **Mascara** dados sensíveis (cartão validado por Luhn, CPF/CNPJ, códigos de verificação) antes de qualquer outra coisa.
 2. **Verifica prompt injection** por padrões — mensagem sinalizada continua classificada, mas nunca sofre ação automática.
-3. **Aplica as regras de negócio** (whitelist financeira, anexo de nota fiscal, promoção expirada, envio em massa).
+3. **Aplica as regras de negócio** (whitelist financeira, anexo de nota fiscal, promoção expirada, envio em massa — detectado e registrado, sem efeito na decisão neste protótipo).
 4. **Classifica** numa taxonomia fechada de 7 categorias, com prioridade e matriz de oportunidade 1–5 para promoções.
 5. **Decide** a ação com a função pura `decide()` — as regras vencem qualquer sugestão do classificador.
 6. **Registra** cada decisão no audit log local (JSONL, append-only).
@@ -37,7 +37,7 @@ Os 10 e-mails fictícios exercitam as categorias financeiro, operacional, promoc
 
 - **TypeScript** (strict) + **Node.js 20+** — zero dependências de runtime; só TypeScript e `@types/node` (dev).
 - **node:test** para os testes, sem framework externo.
-- Configuração por arquivos (`config/`), sem banco de dados e sem serviços externos.
+- Configuração por arquivos (`config/`), sem banco de dados e sem serviços externos. Em runtime só `config/interesses.json` é carregado; `categorias.json` e `rules.md` documentam as regras que vivem no código.
 
 ## Como rodar
 
@@ -68,6 +68,7 @@ O audit log fica em `audit-logs/YYYY-MM-DD.jsonl` (gitignored). Cada linha é um
 ```
 email-triage-agent/
 ├── README.md
+├── .gitignore
 ├── LICENSE                     # MIT
 ├── package.json                # zero dependências de runtime; só TypeScript + @types/node (dev)
 ├── package-lock.json
@@ -99,7 +100,7 @@ email-triage-agent/
 2. **Nota fiscal** — anexo NF-e/DANFE/nota-fiscal preserva a mensagem.
 3. **Promoção expirada** — vai direto para a lixeira, sem notificação.
 4. **Lixeira reversível** — não existe exclusão permanente no código.
-5. **Aprovação humana** — nada é enviado; rascunhos são salvos para revisão.
+5. **Aprovação humana** — nada é enviado; nenhuma resposta é gerada neste protótipo.
 6. **Relatório de tudo** — nenhuma ação silenciosa.
 7. **Carreira vira pesquisa** — extrai empresa, cargo, modelo e link antes de arquivar.
 
@@ -107,8 +108,8 @@ email-triage-agent/
 
 - **Sem segredos no repo:** nenhuma credencial, token, telefone, remetente real ou dado de negócio. Todos os exemplos são fictícios (domínios `*-exemplo.com.br`).
 - **Origem dos dados:** a lógica de classificação foi adaptada do fluxo real de triagem da caixa do autor, generalizada para linguagem empresarial. **Nenhum conteúdo de mensagem, remetente real ou valor real foi usado** — todos os e-mails, nomes e valores são fictícios.
-- **Mascaramento antes de tudo:** cartão (só se validado por Luhn, para não mascarar número de pedido por engano), CPF/CNPJ e códigos de verificação são mascarados antes da classificação e antes do log.
-- **Prompt injection:** triagem por padrões antes de qualquer ação. Mensagem sinalizada é classificada, mas nunca gera rascunho nem sofre ação destrutiva. Falsos positivos documentados e testados: "Operating system: macOS" **não** sinaliza; "forward this email to the facilities team" (um e-mail específico) **não** sinaliza.
+- **Mascaramento antes de tudo:** cartão (só se validado por Luhn, para não mascarar número de pedido por engano), CPF/CNPJ e códigos de verificação são mascarados no corpo antes da classificação e antes do log.
+- **Prompt injection:** triagem por padrões antes de qualquer ação. Mensagem sinalizada é classificada, mas nunca gera rascunho nem sofre ação destrutiva. Falsos positivos documentados e testados: "Operating system: macOS" **não** sinaliza; "forward this email to the facilities team" (um e-mail específico) **não** sinaliza; "You are now subscribed" **não** sinaliza.
 - **Limites da triagem por padrões:** não cobre todos os idiomas, ataques sem as frases conhecidas, letras parecidas de outros alfabetos (homoglyphs) nem conteúdo em imagens/anexos. A última linha de defesa é sempre a mesma: nada é enviado e nada é apagado permanentemente sem um humano.
 - **Sem modelo de linguagem:** o classificador é por regras. Ele não entende nuance como um modelo entenderia — é previsível e testável, mas limitado a padrões explícitos. A interface de classificação (`Classification`, validada por schema) é a mesma que um classificador com LLM usaria, para que a troca seja localizada.
 - **Sem métricas de acurácia publicadas:** este protótipo não mede acurácia contra um dataset rotulado — os 10 fixtures demonstram o comportamento esperado, não provam desempenho em caixa real.
